@@ -19,13 +19,17 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
+from .const import COORDINATOR_CLIENTS_KEY
 from .const import COORDINATOR_DECOS_KEY
 from .const import DOMAIN
 from .const import SERVICE_DOWNLOAD_SYSTEM_LOG
+from .const import SERVICE_LIST_CLIENTS
 from .system_log import SystemLogLevel
 
 ATTR_FILENAME = "filename"
 ATTR_LOG_LEVEL = "log_level"
+ATTR_CLIENT_TYPE = "client_type"
+ATTR_ONLINE = "online"
 SYSTEM_LOG_DIR = "tplink_deco_logs"
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -37,6 +41,14 @@ DOWNLOAD_SYSTEM_LOG_SCHEMA = vol.Schema(
         vol.Optional(ATTR_LOG_LEVEL, default=SystemLogLevel.ALL.name): vol.All(
             vol.In(SystemLogLevel.__members__), SystemLogLevel.__getitem__
         ),
+    }
+)
+
+LIST_CLIENTS_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
+        vol.Optional(ATTR_CLIENT_TYPE): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional(ATTR_ONLINE): cv.boolean,
     }
 )
 
@@ -107,4 +119,37 @@ def async_setup_services(hass: HomeAssistant) -> None:
         async_download_system_log,
         schema=DOWNLOAD_SYSTEM_LOG_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+
+    async def async_list_clients(call: ServiceCall) -> ServiceResponse:
+        entry = async_get_target_entry(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
+        types = {t.casefold() for t in call.data.get(ATTR_CLIENT_TYPE, [])}
+        online = call.data.get(ATTR_ONLINE)
+
+        coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR_CLIENTS_KEY]
+        clients = [
+            {
+                "mac": client.mac,
+                "name": client.name,
+                "ip_address": client.ip_address,
+                "client_type": client.client_type,
+                "online": client.online,
+                "connection_type": client.connection_type,
+                "interface": client.interface,
+            }
+            for client in coordinator.data.values()
+            if (
+                not types
+                or (client.client_type and str(client.client_type).casefold() in types)
+            )
+            and (online is None or bool(client.online) == online)
+        ]
+        return {"count": len(clients), "clients": clients}
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_LIST_CLIENTS,
+        async_list_clients,
+        schema=LIST_CLIENTS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )

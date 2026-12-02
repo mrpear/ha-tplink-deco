@@ -80,6 +80,7 @@ SERVICE_REBOOT_DECO = "reboot_deco"
 SERVICE_PAUSE_POLLING = "pause_polling"
 SERVICE_RESUME_POLLING = "resume_polling"
 SERVICE_DOWNLOAD_SYSTEM_LOG = "download_system_log"
+SERVICE_LIST_CLIENTS = "list_clients"
 # Platforms
 PLATFORMS = [
     "device_tracker",
