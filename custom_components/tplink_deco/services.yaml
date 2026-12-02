@@ -94,3 +94,30 @@ download_system_log:
             - INFO
             - DEBUG
             - ALL
+list_clients:
+  name: List clients
+  description: >-
+    Return the clients known to the Deco, including each one's type. Optionally
+    filter by type, for example phone. Returns the count and the client list.
+  fields:
+    config_entry_id:
+      name: Deco
+      description: TP-Link Deco entry to list. Required when more than one entry is loaded.
+      required: false
+      selector:
+        config_entry:
+          integration: tplink_deco
+    client_type:
+      name: Client type
+      description: Only return clients of these types, for example phone. Leave empty to return all clients.
+      required: false
+      example: phone
+      selector:
+        text:
+          multiple: true
+    online:
+      name: Online
+      description: Only return clients that are online (on) or offline (off). Leave unset to return both.
+      required: false
+      selector:
+        boolean:

@@ -259,6 +259,7 @@ class TpLinkDecoClient:
         self.online = False
         self.connection_type = None
         self.interface = None
+        self.client_type = None
         self.down_kilobytes_per_s = 0
         self.up_kilobytes_per_s = 0
         self.deco_mac = None
@@ -276,6 +277,7 @@ class TpLinkDecoClient:
         self.online = data.get("online")
         self.connection_type = data.get("connection_type")
         self.interface = data.get("interface")
+        self.client_type = data.get("client_type")
         self.down_kilobytes_per_s = bytes_to_bits(data.get("down_speed", 0))
         self.up_kilobytes_per_s = bytes_to_bits(data.get("up_speed", 0))
         self.last_activity = utc_point_in_time

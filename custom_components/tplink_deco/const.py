@@ -94,6 +94,7 @@ SERVICE_DOWNLOAD_SYSTEM_LOG = "download_system_log"
 SERVICE_SET_CLIENT_BLOCKED = "set_client_blocked"
 SERVICE_RENAME_CLIENT = "rename_client"
 SERVICE_READ_WIFI_SCAN_RESULT = "read_wifi_scan_result"
+SERVICE_LIST_CLIENTS = "list_clients"
 # Platforms
 PLATFORMS = [
     "device_tracker",

@@ -327,6 +327,7 @@ warning and stops forwarding until it's reloaded.
 - `tplink_deco.download_system_log`
 - `tplink_deco.set_client_blocked` (experimental; administrator only)
 - `tplink_deco.rename_client` (experimental; administrator only)
+- `tplink_deco.list_clients`
 
 ---
 
@@ -420,6 +421,29 @@ data:
     - ef41562be18e5e3057e232ffb26de9bb
     - d7f96b1f312d83f195b35ecdfbb3b02b
 ```
+
+### List Clients
+
+Returns the clients known to the Deco with their `client_type` (as reported by
+the router), optionally filtered by type. Matching is case-insensitive; leave
+`client_type` out to list every client.
+
+```yaml
+action: tplink_deco.list_clients
+data:
+  config_entry_id: 01JABCDEF0123456789ABCDEFG # required with more than one Deco entry
+  client_type: phone # optional, a string or a list
+  online: true # optional, only connected (true) or only offline (false) clients
+response_variable: clients
+```
+
+The response contains `count` and `clients`, where each client has `mac`,
+`name`, `ip_address`, `client_type`, `online`, `connection_type` and
+`interface`. The type is only known while a client is online, so offline
+clients have no `client_type`. The router's type labels are free-form and can
+vary (for example `phone` and `Mobile`), so pass a list to cover them.
+To count the phones that are connected, call the action with
+`client_type: [phone, Mobile]` and `online: true`, then use `clients.count`.
 
 ### Download System Log
 
