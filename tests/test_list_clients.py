@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+from datetime import timezone
 from types import SimpleNamespace
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import ServiceValidationError
 import pytest
 
 from custom_components.tplink_deco.const import COORDINATOR_CLIENTS_KEY
@@ -22,32 +25,51 @@ def _client(mac, client_type, online=True):
     return client
 
 
+def _make_hass(entry_ids):
+    handlers = {}
+    entries = {
+        entry_id: SimpleNamespace(
+            entry_id=entry_id,
+            domain=DOMAIN,
+            state=ConfigEntryState.LOADED,
+            title=entry_id.title(),
+        )
+        for entry_id in entry_ids
+    }
+    data = {
+        entry_id: {
+            COORDINATOR_CLIENTS_KEY: SimpleNamespace(
+                data={f"{entry_id}-m": _client(f"{entry_id}-m", "phone")}
+            )
+        }
+        for entry_id in entry_ids
+    }
+
+    def register(domain, service, handler, schema=None, *args, **kwargs):
+        handlers[service] = (handler, schema)
+
+    hass = SimpleNamespace(
+        data={DOMAIN: data},
+        config_entries=SimpleNamespace(
+            async_entries=lambda domain: list(entries.values()),
+            async_get_entry=entries.get,
+        ),
+        services=SimpleNamespace(async_register=register),
+    )
+    async_setup_services(hass)
+    hass.handlers = handlers
+    return hass
+
+
 @pytest.fixture
 def hass():
-    handlers = {}
-    clients = {
+    hass = _make_hass(["e1"])
+    hass.data[DOMAIN]["e1"][COORDINATOR_CLIENTS_KEY].data = {
         "a": _client("a", "phone"),
         "b": _client("b", "Phone", online=False),
         "c": _client("c", "tv"),
         "d": _client("d", None),
     }
-    entry = SimpleNamespace(
-        entry_id="e1", domain=DOMAIN, state=ConfigEntryState.LOADED, title="E1"
-    )
-    hass = SimpleNamespace(
-        data={DOMAIN: {"e1": {COORDINATOR_CLIENTS_KEY: SimpleNamespace(data=clients)}}},
-        config_entries=SimpleNamespace(
-            async_entries=lambda domain: [entry],
-            async_get_entry=lambda entry_id: entry,
-        ),
-        services=SimpleNamespace(
-            async_register=lambda domain, service, handler, schema, supports_response: handlers.update(
-                {service: (handler, schema)}
-            )
-        ),
-    )
-    async_setup_services(hass)
-    hass.handlers = handlers
     return hass
 
 
@@ -95,3 +117,25 @@ async def test_list_clients_filters_online(hass):
 async def test_list_clients_combines_type_and_online(hass):
     result = await _list(hass, client_type="phone", online=True)
     assert {c["mac"] for c in result["clients"]} == {"a"}
+
+
+@pytest.mark.asyncio
+async def test_list_clients_targets_selected_entry_when_two_are_loaded():
+    hass = _make_hass(["first", "second"])
+    result = await _list(hass, config_entry_id="second")
+    assert [c["mac"] for c in result["clients"]] == ["second-m"]
+
+
+@pytest.mark.asyncio
+async def test_list_clients_entry_is_ambiguous_when_two_are_loaded():
+    hass = _make_hass(["first", "second"])
+    with pytest.raises(ServiceValidationError, match="config_entry_id"):
+        await _list(hass)
+
+
+def test_client_update_stores_client_type():
+    client = TpLinkDecoClient("a")
+    client.update(
+        {"name": "n", "client_type": "phone"}, "deco-mac", datetime.now(timezone.utc)
+    )
+    assert client.client_type == "phone"
